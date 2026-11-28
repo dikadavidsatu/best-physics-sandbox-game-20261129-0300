@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fallforge — Physics Sandbox</title>
+<style>
+  :root {
+    --ink: #e8e4d8; --dim: #9a958a; --panel: #1a1d26; --panel2: #232634;
+    --line: #343845; --accent: #ffb340; --accent2: #5fd3ff; --good: #7ddc7d;
+    --danger: #ff6b5e; --radius: 10px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0e1016;
+    color: var(--ink); font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; }
+  #app { display: flex; flex-direction: column; height: 100vh; }
+  /* ---------- top bar ---------- */
+  #topbar { display: flex; align-items: center; gap: 14px; padding: 8px 14px;
+    background: linear-gradient(#20232f, #191c26); border-bottom: 1px solid var(--line); }
+  #logo { font-size: 22px; font-weight: 900; letter-spacing: 2px; color: var(--accent); }
+  #logo small { display: block; font-size: 10px; letter-spacing: 3px; color: var(--dim); font-weight: 600; }
+  #stats { display: flex; gap: 16px; font-size: 12px; color: var(--dim); margin-left: 6px; }
+  #stats b { color: var(--ink); font-variant-numeric: tabular-nums; }
+  #topbar .spacer { flex: 1; }
+  .tbtn { background: var(--panel2); color: var(--ink); border: 1px solid var(--line);
+    border-radius: 8px; padding: 7px 12px; font-size: 13px; cursor: pointer; font-weight: 600; }
+  .tbtn:hover { border-color: var(--accent); color: #fff; }
+  .tbtn.on { background: var(--accent); color: #1a1405; border-color: var(--accent); }
+  .tbtn.danger:hover { border-color: var(--danger); color: var(--danger); }
+  /* ---------- middle ---------- */
+  #mid { display: flex; flex: 1; min-height: 0; }
+  #sidebar { width: 208px; flex: none; background: var(--panel); border-right: 1px solid var(--line);
+    padding: 10px; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; }
+  #sidebar h3 { margin: 0 0 6px; font-size: 11px; letter-spacing: 2px; color: var(--dim); text-transform: uppercase; }
+  #materials { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+  .mat { display: flex; align-items: center; gap: 7px; padding: 6px 7px; border-radius: 7px;
+    background: var(--panel2); border: 1px solid transparent; cursor: pointer; font-size: 12px; color: var(--ink); }
+  .mat:hover { border-color: var(--line); }
+  .mat.sel { border-color: var(--accent); background: #2e2a1c; box-shadow: 0 0 0 1px var(--accent); }
+  .mat .chip { width: 14px; height: 14px; border-radius: 4px; flex: none; border: 1px solid rgba(255,255,255,.25); }
+  .mat .key { margin-left: auto; color: var(--dim); font-size: 10px; }
+  #tools { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+  .tool { padding: 7px 6px; border-radius: 7px; background: var(--panel2); border: 1px solid transparent;
+    cursor: pointer; font-size: 12px; color: var(--ink); text-align: left; }
+  .tool:hover { border-color: var(--line); }
+  .tool.sel { border-color: var(--accent2); background: #16222c; box-shadow: 0 0 0 1px var(--accent2); }
+  #scenes { display: flex; flex-direction: column; gap: 5px; }
+  .scene { padding: 7px 9px; border-radius: 7px; background: var(--panel2); border: 1px solid transparent;
+    cursor: pointer; font-size: 12px; color: var(--ink); text-align: left; }
+  .scene:hover { border-color: var(--accent); }
+  .scene small { display: block; color: var(--dim); font-size: 10px; }
+  label.row { display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: var(--dim); gap: 8px; }
+  label.row input[type=range] { width: 110px; accent-color: var(--accent); }
+  label.row input[type=number] { width: 56px; background: var(--panel2); color: var(--ink);
+    border: 1px solid var(--line); border-radius: 6px; padding: 3px 5px; }
+  /* ---------- stage ---------- */
+  #stage { flex: 1; min-width: 0; position: relative; background: #0b0d13;
+    display: flex; align-items: center; justify-content: center; }
+  #game { max-width: 100%; max-height: 100%; display: block; background: #101623;
+    box-shadow: 0 0 0 1px var(--line), 0 18px 50px rgba(0,0,0,.5); touch-action: none; cursor: crosshair; }
+  #toast { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%);
+    background: rgba(20,22,32,.92); border: 1px solid var(--line); border-radius: 8px;
+    padding: 8px 14px; font-size: 13px; pointer-events: none; opacity: 0; transition: opacity .25s; }
+  #toast.show { opacity: 1; }
+  /* ---------- bottom bar ---------- */
+  #bottombar { display: flex; align-items: center; gap: 10px; padding: 7px 14px;
+    background: #191c26; border-top: 1px solid var(--line); font-size: 12px; }
+  .goal { display: flex; align-items: center; gap: 7px; background: var(--panel2);
+    border: 1px solid var(--line); border-radius: 20px; padding: 4px 11px; white-space: nowrap; }
+  .goal.done { border-color: var(--good); color: var(--good); }
+  .goal .bar { width: 64px; height: 6px; border-radius: 3px; background: #10131c; overflow: hidden; }
+  .goal .bar i { display: block; height: 100%; background: var(--accent); }
+  .goal.done .bar i { background: var(--good); }
+  #hint { color: var(--dim); margin-left: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #selread { color: var(--accent2); font-weight: 700; white-space: nowrap; }
+  /* ---------- overlays ---------- */
+  .overlay { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    background: rgba(8,10,16,.72); z-index: 5; }
+  .card { width: min(560px, 92%); background: #1d2029; border: 1px solid var(--line); border-radius: 14px;
+    padding: 26px 30px; box-shadow: 0 24px 60px rgba(0,0,0,.6); }
+  .card h1 { margin: 0 0 4px; font-size: 34px; letter-spacing: 3px; color: var(--accent); }
+  .card h2 { margin: 0 0 10px; font-size: 20px; }
+  .card p { margin: 8px 0; color: #c9c4b8; font-size: 14px; line-height: 1.55; }
+  .card .big { display: block; margin: 18px auto 4px; padding: 12px 34px; font-size: 16px; font-weight: 800;
+    background: var(--accent); color: #1a1405; border: 0; border-radius: 10px; cursor: pointer; }
+  .card .big:hover { filter: brightness(1.1); }
+  .card kbd { background: #0f1118; border: 1px solid var(--line); border-bottom-width: 2px;
+    border-radius: 5px; padding: 1px 6px; font-size: 12px; font-family: inherit; }
+  .card ul { margin: 6px 0; padding-left: 20px; font-size: 13px; color: #c9c4b8; line-height: 1.7; }
+  .hidden { display: none !important; }
+  #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header id="topbar">
+    <div id="logo">FALLFORGE<small>PHYSICS SANDBOX</small></div>
+    <div id="stats">
+      <span>FPS <b id="stat-fps">60</b></span>
+      <span>Particles <b id="stat-cells">0</b></span>
+      <span>Balls <b id="stat-balls">0</b></span>
+      <span>Temp <b id="stat-temp">20&deg;C</b></span>
+    </div>
+    <div class="spacer"></div>
+    <button class="tbtn" id="btn-pause" title="Pause / resume the simulation (Space)">⏸ Pause</button>
+    <button class="tbtn" id="btn-gravity" title="Flip gravity upside down (G)">⇅ Flip gravity</button>
+    <button class="tbtn" id="btn-shake" title="Earthquake: jolt everything loose">🌋 Shake</button>
+    <button class="tbtn" id="btn-save" title="Save this scene to the browser (S)">💾 Save</button>
+    <button class="tbtn" id="btn-load" title="Load the saved scene (L)">📂 Load</button>
+    <button class="tbtn danger" id="btn-clear" title="Clear the whole sandbox (C)">🗑 Clear</button>
+    <button class="tbtn" id="btn-sound" title="Toggle sound (M)">🔊 Sound</button>
+    <button class="tbtn" id="btn-help" title="How to play (H)">❓ Help</button>
+  </header>
+
+  <div id="mid">
+    <aside id="sidebar">
+      <section>
+        <h3>Materials — pick &amp; paint</h3>
+        <div id="materials"></div>
+      </section>
+      <section>
+        <h3>Brush</h3>
+        <label class="row">Size <input type="range" id="brush-size" min="1" max="40" value="8"></label>
+        <label class="row">Strength <input type="range" id="brush-flow" min="1" max="10" value="7"></label>
+      </section>
+      <section>
+        <h3>Tools</h3>
+        <div id="tools"></div>
+      </section>
+      <section>
+        <h3>Scenes — one click builds</h3>
+        <div id="scenes"></div>
+      </section>
+      <section>
+        <h3>World</h3>
+        <label class="row">Gravity <input type="range" id="gravity" min="10" max="200" value="100"></label>
+        <label class="row">Wind <input type="range" id="wind" min="-100" max="100" value="0"></label>
+        <label class="row">Rain <input type="range" id="rain" min="0" max="10" value="0"></label>
+      </section>
+    </aside>
+
+    <main id="stage">
+      <canvas id="game" width="1280" height="720" aria-label="Fallforge physics sandbox: paint materials, drop balls, set off explosions"></canvas>
+      <div id="toast"></div>
+      <div class="overlay" id="start-overlay">
+        <div class="card">
+          <h1>FALLFORGE</h1>
+          <p><b>A physics sandbox.</b> Paint sand, water, lava, gunpowder and twenty
+          other materials onto the canvas, drop wrecking balls, light fuses and watch
+          towers collapse, volcanoes erupt and gardens grow.</p>
+          <ul>
+            <li><b>Paint</b> with the mouse — pick a material on the left, drag to pour it.</li>
+            <li><b>Right-drag</b> to erase. <b>Scroll</b> to change brush size.</li>
+            <li>Press <kbd>1</kbd>–<kbd>9</kbd> for materials, <kbd>B</kbd> ball, <kbd>X</kbd> bomb, <kbd>Space</kbd> pause.</li>
+            <li>Build a <b>scene</b> on the left, then blow it up — or finish the three goals below.</li>
+          </ul>
+          <button class="big" id="btn-play">▶ Start playing</button>
+          <p style="text-align:center;font-size:12px;color:var(--dim)">No account, no network — everything runs in this page.</p>
+        </div>
+      </div>
+      <div class="overlay hidden" id="help-overlay">
+        <div class="card">
+          <h2>How to play</h2>
+          <ul>
+            <li><kbd>Left mouse</kbd> paint the selected material / use the selected tool.</li>
+            <li><kbd>Right mouse</kbd> erase. <kbd>Wheel</kbd> brush size. <kbd>Space</kbd> pause.</li>
+            <li><kbd>1</kbd>–<kbd>0</kbd> materials, <kbd>B</kbd> ball, <kbd>X</kbd> bomb, <kbd>E</kbd> eraser, <kbd>W</kbd> wind gust.</li>
+            <li><kbd>G</kbd> flip gravity, <kbd>S</kbd> save, <kbd>L</kbd> load, <kbd>C</kbd> clear, <kbd>M</kbd> mute.</li>
+            <li>Water + lava makes stone and steam. Fire spreads through wood, oil and gunpowder.</li>
+            <li>Acid eats metal and stone. Seeds drink water and grow into plants.</li>
+            <li>Bombs and gunpowder explode — debris flies, towers fall, balls scatter.</li>
+            <li>Finish the three goals at the bottom to master the sandbox.</li>
+          </ul>
+          <button class="big" id="btn-close-help">Got it</button>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <footer id="bottombar">
+    <span id="selread">Sand</span>
+    <span class="goal" id="goal-plants">🌱 Green Thumb <span class="bar"><i style="width:0%"></i></span><b>0/40</b></span>
+    <span class="goal" id="goal-water">💧 Reservoir <span class="bar"><i style="width:0%"></i></span><b>0/600</b></span>
+    <span class="goal" id="goal-demo">💥 Demolition <span class="bar"><i style="width:0%"></i></span><b>0/250</b></span>
+    <span id="hint">Drag to paint · right-drag erases · scroll resizes the brush</span>
+  </footer>
+</div>
+<p id="status" role="status" aria-live="polite"></p>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
